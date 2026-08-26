@@ -1,0 +1,4 @@
+traces/*.jsonl
+output/*
+__pycache__/
+*.pyc

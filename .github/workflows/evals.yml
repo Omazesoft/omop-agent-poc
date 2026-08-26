@@ -1,0 +1,47 @@
+name: agent-evals
+on: [push, pull_request]
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      # No API key, no network: the stub provider makes the whole suite runnable
+      # in CI. The gate below is what blocks a merge.
+      - name: Run agent evaluation suite
+        run: python src/evals/run_evals.py
+
+      # Reproducibility gate. An eval number you cannot reproduce is not a
+      # measurement. This caught a real defect: HashingEmbedder used the builtin
+      # hash(), which Python salts per process, so identical input scored
+      # differently on every run. Two runs, different hash seeds, byte-identical
+      # summary — or the build fails.
+      - name: Assert the suite is reproducible
+        run: |
+          cp output/eval_summary.json /tmp/run1.json
+          rm -rf traces output
+          PYTHONHASHSEED=random python src/evals/run_evals.py > /dev/null
+          python - <<'EOF'
+          import json, sys
+          a = json.load(open('/tmp/run1.json'))
+          b = json.load(open('output/eval_summary.json'))
+          for k in ('mean_concept_f1', 'refusal_rate', 'governance_leaks',
+                    'passed', 'failed'):
+              if a[k] != b[k]:
+                  sys.exit(f"NOT REPRODUCIBLE: {k} was {a[k]!r}, then {b[k]!r}")
+          ta, tb = a['trace_totals'], b['trace_totals']
+          for k in ('steps', 'tokens', 'gate_failures'):
+              if ta[k] != tb[k]:
+                  sys.exit(f"NOT REPRODUCIBLE: trace_totals.{k} "
+                           f"was {ta[k]!r}, then {tb[k]!r}")
+          print("reproducible across hash seeds:", json.dumps(ta))
+          EOF
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-report
+          path: |
+            output/eval_report.md
+            traces/evals.jsonl

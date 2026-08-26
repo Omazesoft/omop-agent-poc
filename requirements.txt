@@ -1,0 +1,9 @@
+# Default (offline stub) provider needs nothing.
+# litellm>=1.50      # OMOP_AGENT_PROVIDER=litellm  -> OpenRouter, OpenAI, Anthropic, Ollama, ...
+# langfuse>=2.0      # OMOP_AGENT_TRACING=langfuse
+# opentelemetry-sdk  # OMOP_AGENT_TRACING=otel
+# langgraph>=1.0     # src/graph.py
+# mcp>=2.0           # src/mcp_server/
+# nooa               # src/nooa_agents.py — needs Python >=3.12; install via uv from GitHub
+# openai>=1.0      # only if OMOP_AGENT_PROVIDER=openai
+# anthropic>=0.40  # only if OMOP_AGENT_PROVIDER=anthropic
